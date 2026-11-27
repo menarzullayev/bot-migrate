@@ -1,0 +1,15 @@
+[Unit]
+Description=Telegram migrate auto-reply bot (@hrstatusbot / Chat Automation)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/media/nsn/Shared/Linux/Telegram/migrate
+ExecStart=/home/nsn/.local/share/migrate-bot/venv/bin/python -u /media/nsn/Shared/Linux/Telegram/migrate/bot.py
+Restart=on-failure
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=default.target
