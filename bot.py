@@ -8,10 +8,11 @@ import importlib.util
 import json
 import logging
 import os
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from aiogram import Bot, Dispatcher, F, Router
+from aiogram import Bot, Dispatcher, Router
 from aiogram.enums import ParseMode
 from aiogram.filters import Command, CommandObject
 from aiogram.types import BusinessConnection, Message
@@ -21,9 +22,7 @@ ROOT = Path(__file__).resolve().parent
 CONFIG_PATH = ROOT / "config.json"
 STATE_PATH = ROOT / "state.json"
 ENV_PATH = ROOT / ".env"
-EMOJI_BASE_PY = Path(
-    "/home/nsn/Telegram/tezkinobot/platform/backend/app/tgbot/emoji_base.py"
-)
+EMOJI_BASE_PY = Path("/home/nsn/Telegram/tezkinobot/platform/backend/app/tgbot/emoji_base.py")
 
 load_dotenv(ENV_PATH)
 
@@ -102,7 +101,7 @@ def is_admin(user_id: int | None) -> bool:
     return user_id in set(load_config()["admin_ids"])
 
 
-def _load_resolve_emoji_id():
+def _load_resolve_emoji_id() -> Callable[[str], str | None] | None:
     """tezkinobot emoji_base.resolve_emoji_id — yo‘q bo‘lsa None."""
     try:
         spec = importlib.util.spec_from_file_location("migrate_emoji_base", EMOJI_BASE_PY)
