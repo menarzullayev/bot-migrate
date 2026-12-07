@@ -12,7 +12,5 @@ jobs:
   ci:
     uses: menarzullayev/.github/.github/workflows/ci-python.yml@v1
     with:
-      # bot.py still sits at the repository root; becomes "src" with the L3 move.
-      coverage-source: "."
       # Tier-A documents (AGENTS.md, LICENSE, ...) arrive with the docs pull request.
       required-files: false

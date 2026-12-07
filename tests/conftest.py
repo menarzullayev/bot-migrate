@@ -4,19 +4,20 @@ The tests see updates going in, API calls coming out and the two JSON files, so 
 same when the code moves; only this file knows where the code lives.
 """
 
-import importlib
 import json
 from collections.abc import AsyncGenerator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-import bot as app
 import pytest
-from aiogram import Bot, Dispatcher
+from aiogram import Bot
 from aiogram.client.session.base import BaseSession
 from aiogram.methods import SendMessage, TelegramMethod
 from aiogram.types import Chat, Message, Update, User
+
+from bot_migrate.infrastructure import container
+from bot_migrate.presentation.bot.dispatcher import create_dispatcher
 
 ADMIN = 1396503733
 OWNER = 500
@@ -62,8 +63,7 @@ class Harness:
         self.root = root
         self.session = FakeSession()
         self.bot = Bot("42:TEST", session=self.session)
-        self.dp = Dispatcher()
-        self.dp.include_router(app.router)
+        self.dp = create_dispatcher(container.build_container(root))
 
     @property
     def texts(self) -> list[str]:
@@ -126,9 +126,5 @@ class Harness:
 
 @pytest.fixture
 def harness(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Harness:
-    # A fresh router and connection cache for every test.
-    importlib.reload(app)
-    monkeypatch.setattr(app, "CONFIG_PATH", tmp_path / "config.json")
-    monkeypatch.setattr(app, "STATE_PATH", tmp_path / "state.json")
-    monkeypatch.setattr(app, "_resolve_emoji_id", None)
+    monkeypatch.setattr(container, "load_resolve_emoji_id", lambda: None)
     return Harness(tmp_path)

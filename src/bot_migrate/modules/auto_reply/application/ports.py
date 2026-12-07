@@ -1,0 +1,13 @@
+from typing import Any, Protocol
+
+
+class ConfigStore(Protocol):
+    def load(self) -> dict[str, Any]: ...
+
+    def save(self, config: dict[str, Any]) -> None: ...
+
+
+class StateStore(Protocol):
+    def load(self) -> dict[str, Any]: ...
+
+    def save(self, state: dict[str, Any]) -> None: ...

@@ -1,43 +1,57 @@
+from pathlib import Path
 from unittest.mock import AsyncMock
 
-import bot as app
 import pytest
 from aiogram import Bot, Dispatcher
 
-
-def test_brand_html_escapes_without_emoji_base(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(app, "_resolve_emoji_id", None)
-
-    assert app.brand_html("✅ <a>") == "✅ &lt;a&gt;"
-    assert app.brand_html("") == ""
+from bot_migrate.modules.auto_reply.domain.branding import brand_html
+from bot_migrate.modules.auto_reply.infrastructure.emoji_base import load_resolve_emoji_id
+from bot_migrate.runtime.bot import main
 
 
-def test_brand_html_wraps_known_glyphs_longest_first(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_brand_html_escapes_without_emoji_base() -> None:
+    assert brand_html("✅ <a>", None) == "✅ &lt;a&gt;"
+    assert brand_html("", None) == ""
+
+
+def test_brand_html_wraps_known_glyphs_longest_first() -> None:
     ids = {"✅": "1", "✅️": "2"}
-    monkeypatch.setattr(app, "_resolve_emoji_id", ids.get)
 
-    assert app.brand_html("✅️<✅") == (
+    assert brand_html("✅️<✅", ids.get) == (
         '<tg-emoji emoji-id="2">✅️</tg-emoji>&lt;<tg-emoji emoji-id="1">✅</tg-emoji>'
     )
-    monkeypatch.setattr(app, "_resolve_emoji_id", lambda _: None)
-    assert app.brand_html("✅ &") == "✅ &amp;"
+    assert brand_html("✅ &", lambda _: None) == "✅ &amp;"
 
 
-async def test_main_needs_a_token(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_emoji_base_is_loaded_from_its_file(tmp_path: Path) -> None:
+    module = tmp_path / "emoji_base.py"
+    module.write_text("def resolve_emoji_id(glyph):\n    return '7'\n", encoding="utf-8")
+
+    resolve = load_resolve_emoji_id(module)
+
+    assert resolve is not None
+    assert resolve("✅") == "7"
+    assert load_resolve_emoji_id(tmp_path / "missing.py") is None
+
+
+async def test_main_needs_a_token(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("BOT_TOKEN", " ")
 
     with pytest.raises(SystemExit):
-        await app.main()
+        await main()
 
 
-async def test_main_polls_only_the_needed_updates(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_main_polls_only_the_needed_updates(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("BOT_TOKEN", "42:TEST")
     monkeypatch.setattr(Bot, "get_me", AsyncMock())
     polling = AsyncMock()
     monkeypatch.setattr(Dispatcher, "start_polling", polling)
-    monkeypatch.setattr(Dispatcher, "include_router", lambda *_: None)
 
-    await app.main()
+    await main()
 
     assert polling.await_args is not None
     assert polling.await_args.kwargs["allowed_updates"] == [
