@@ -34,6 +34,13 @@ def test_emoji_base_is_loaded_from_its_file(tmp_path: Path) -> None:
     assert load_resolve_emoji_id(tmp_path / "missing.py") is None
 
 
+@pytest.fixture(autouse=True)
+def _keep_pytest_logging(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("bot_migrate.runtime.bot.configure_logging", lambda: None)
+    for name in ("HC_PING_KEY", "SENTRY_DSN"):
+        monkeypatch.delenv(name, raising=False)
+
+
 async def test_main_needs_a_token(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("BOT_TOKEN", " ")

@@ -54,8 +54,8 @@ class FakeSession(BaseSession):
         yield b""
 
 
-def user(user_id: int, *, is_bot: bool = False) -> User:
-    return User(id=user_id, is_bot=is_bot, first_name="x")
+def user(user_id: int, *, is_bot: bool = False, language: str | None = None) -> User:
+    return User(id=user_id, is_bot=is_bot, first_name="x", language_code=language)
 
 
 class Harness:
@@ -82,13 +82,13 @@ class Harness:
     async def feed(self, **update: Any) -> None:
         await self.dp.feed_update(self.bot, Update(update_id=1, **update))
 
-    async def command(self, text: str, sender: int = ADMIN) -> None:
+    async def command(self, text: str, sender: int = ADMIN, language: str | None = None) -> None:
         await self.feed(
             message=Message(
                 message_id=1,
                 date=NOW,
                 chat=Chat(id=sender, type="private"),
-                from_user=user(sender),
+                from_user=user(sender, language=language),
                 text=text,
             )
         )

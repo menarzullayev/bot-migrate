@@ -6,7 +6,12 @@ readme = "README.md"
 requires-python = ">=3.14,<3.15"
 dependencies = [
     "aiogram==3.34.0",
-    "python-dotenv>=1.2.4,<2",
+    "aiohttp==3.14.5",
+    "fluent.runtime==0.4.0",
+    "pydantic==2.14.4",
+    "pydantic-settings==2.16.3",
+    "sentry-sdk==3.0.1",
+    "structlog==26.1.0",
 ]
 
 [project.scripts]
@@ -45,12 +50,19 @@ select = [
 [tool.ruff.lint.per-file-ignores]
 # ASYNC109: the fake Telegram session keeps the signature of aiogram's BaseSession.
 "tests/**" = ["S101", "S105", "S106", "ASYNC109"]
+# uz and ru texts legitimately contain look-alike letters.
+"**/i18n/**" = ["RUF001"]
 
 [tool.mypy]
 python_version = "3.14"
 strict = true
 plugins = ["pydantic.mypy"]
 files = ["src", "tests"]
+
+# fluent.runtime ships no type information.
+[[tool.mypy.overrides]]
+module = ["fluent.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 addopts = "-ra --import-mode=importlib --strict-markers"

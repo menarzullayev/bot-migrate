@@ -48,7 +48,17 @@ systemctl --user status migrate.service
 
 `config.json`, `state.json` va `.env` joriy ish papkasidan o‘qiladi (`migrate.service` dagi `WorkingDirectory`).
 
+## Monitoring (ixtiyoriy)
+
+`.env` dagi o‘zgaruvchilar bo‘sh bo‘lsa, monitoring o‘chiq:
+
+- `HC_PING_KEY` — Healthchecks.io heartbeat (`bot-migrate-bot`), har 60 soniyada.
+- `SENTRY_DSN` — xatolar Sentry’ga yuboriladi (token, ID va xabar matnisiz).
+- `ENVIRONMENT` — Sentry muhiti (standart `dev`).
+
 ## Log
+
+Loglar JSON ko‘rinishida stdout’ga yoziladi.
 
 ```bash
 journalctl --user -u migrate.service -f
