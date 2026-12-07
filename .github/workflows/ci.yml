@@ -11,6 +11,3 @@ permissions:
 jobs:
   ci:
     uses: menarzullayev/.github/.github/workflows/ci-python.yml@v1
-    with:
-      # Tier-A documents (AGENTS.md, LICENSE, ...) arrive with the docs pull request.
-      required-files: false

@@ -2,6 +2,9 @@
 
 `@hrstatusbot` orqali `@NarzullayevS` shaxsiy chatlariga avto-javob (Telegram **Chat Automation / Secretary Mode**).
 
+Python 3.14, aiogram 3, uv. Hozir hech qayerda ishga tushirilmagan.
+Qoidalar: [AGENTS.md](AGENTS.md), xavfsizlik: [SECURITY.md](SECURITY.md).
+
 ## Sozlamalar (siz tanlagan)
 
 | | |
@@ -26,10 +29,13 @@
 
 ## Ishga tushirish
 
+Avval `.env.example` dan `.env` yarating va `BOT_TOKEN` ni yozing.
+
 ```bash
-cd /home/nsn/Telegram/migrate
+cd /media/nsn/Shared/Linux/Telegram/migrate
 # paket migrate.service ishlatadigan venv ga o‘rnatiladi
 UV_PROJECT_ENVIRONMENT=$HOME/.local/share/migrate-bot/venv uv sync --frozen --no-dev
+mkdir -p ~/.config/systemd/user && cp migrate.service ~/.config/systemd/user/
 systemctl --user daemon-reload
 systemctl --user enable --now migrate.service
 systemctl --user status migrate.service
@@ -62,4 +68,15 @@ Loglar JSON ko‘rinishida stdout’ga yoziladi.
 
 ```bash
 journalctl --user -u migrate.service -f
+```
+
+## Ishlab chiqish
+
+```bash
+uv sync --locked
+git config core.hooksPath .githooks
+uv run ruff format .
+uv run ruff check .
+uv run mypy
+uv run pytest
 ```
