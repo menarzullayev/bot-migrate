@@ -28,7 +28,8 @@
 
 ```bash
 cd /home/nsn/Telegram/migrate
-uv sync --frozen --no-dev
+# paket migrate.service ishlatadigan venv ga o‘rnatiladi
+UV_PROJECT_ENVIRONMENT=$HOME/.local/share/migrate-bot/venv uv sync --frozen --no-dev
 systemctl --user daemon-reload
 systemctl --user enable --now migrate.service
 systemctl --user status migrate.service
@@ -44,6 +45,8 @@ systemctl --user status migrate.service
 6. **Done / Save**.
 7. Test: exclude bo‘lmagan boshqa akkauntdan `@NarzullayevS` ga yozing — avto-javob kelishi kerak.
 8. Exclude ID ga yozib tekshiring — javob **kelmasligi** kerak.
+
+`config.json`, `state.json` va `.env` joriy ish papkasidan o‘qiladi (`migrate.service` dagi `WorkingDirectory`).
 
 ## Log
 

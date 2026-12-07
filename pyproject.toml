@@ -9,6 +9,9 @@ dependencies = [
     "python-dotenv>=1.2.4,<2",
 ]
 
+[project.scripts]
+bot-migrate = "bot_migrate.runtime.bot:run"
+
 [dependency-groups]
 dev = [
     "diff-cover==12.0.0",
@@ -32,6 +35,8 @@ target-version = "py314"
 src = ["src", "tests"]
 
 [tool.ruff.lint]
+# Uzbek texts use ‘ and ’; ℹ is the emoji in the notification texts.
+allowed-confusables = ["‘", "’", "ℹ"]
 select = [
     "E", "F", "W", "I", "N", "UP", "B", "A", "C4", "SIM", "S", "ASYNC", "RUF", "PT", "T20",
     "DTZ", "TID",
@@ -39,26 +44,23 @@ select = [
 
 [tool.ruff.lint.per-file-ignores]
 # ASYNC109: the fake Telegram session keeps the signature of aiogram's BaseSession.
-"tests/**" = ["S101", "S105", "S106", "RUF001", "ASYNC109"]
-# Uzbek user-facing texts use ‘ and ’, which ruff takes for look-alike quotes.
-"bot.py" = ["RUF001", "RUF002"]
+"tests/**" = ["S101", "S105", "S106", "ASYNC109"]
 
 [tool.mypy]
 python_version = "3.14"
 strict = true
 plugins = ["pydantic.mypy"]
-files = ["bot.py", "src", "tests"]
+files = ["src", "tests"]
 
 [tool.pytest.ini_options]
 addopts = "-ra --import-mode=importlib --strict-markers"
 testpaths = ["tests"]
-# bot.py is still a top-level script; tests import helpers from conftest.
-pythonpath = [".", "tests"]
+# Tests import helpers from conftest.
+pythonpath = ["tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 markers = ["db: needs a real database server (TEST_DATABASE_URL)"]
 
 [tool.coverage.run]
-source = ["."]
+source = ["src"]
 branch = true
-omit = ["tests/*", ".venv/*"]
