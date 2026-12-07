@@ -10,6 +10,7 @@ def create_dispatcher(container: Container) -> Dispatcher:
         config=container.config,
         connections=container.connections,
         resolve_emoji_id=container.resolve_emoji_id,
+        translate=container.translate,
     )
     dispatcher.include_routers(business.create_router(), admin.create_router())
     return dispatcher

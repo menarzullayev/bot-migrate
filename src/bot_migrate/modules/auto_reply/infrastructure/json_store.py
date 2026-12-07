@@ -1,9 +1,8 @@
 import json
 import logging
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
-
-from bot_migrate.modules.auto_reply.domain.settings import default_config
 
 log = logging.getLogger("migrate")
 
@@ -37,17 +36,18 @@ class JsonStateStore:
 
 
 class JsonConfigStore:
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, defaults: Callable[[], dict[str, Any]]) -> None:
         self._path = path
+        self._defaults = defaults
 
     def load(self) -> dict[str, Any]:
         if not self._path.exists():
-            cfg = default_config()
+            cfg = self._defaults()
             self.save(cfg)
             return cfg
         with self._path.open(encoding="utf-8") as f:
             data = json.load(f)
-        base = default_config()
+        base = self._defaults()
         base.update(data)
         base["exclude_ids"] = [int(x) for x in base.get("exclude_ids", [])]
         base["admin_ids"] = [int(x) for x in base.get("admin_ids", [])]
