@@ -10,8 +10,9 @@ permissions:
 
 jobs:
   ci:
-    uses: menarzullayev/.github/.github/workflows/ci-python.yml@v1.9
+    uses: menarzullayev/.github/.github/workflows/ci-python.yml@feat/v1.10-resilience
     with:
+      standards-ref: feat/v1.10-resilience
       logging-smoke-required: true
       import-linter: true
       deptry: true
