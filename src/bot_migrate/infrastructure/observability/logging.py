@@ -80,7 +80,7 @@ def _shared_processors() -> list[structlog.typing.Processor]:
 def configure_logging(
     level: str = "INFO", *, log_format: str | None = None, stream: TextIO | None = None
 ) -> None:
-    """Route structlog and stdlib logging through one redacting chain to `stream` (default stdout)."""
+    """Route structlog and stdlib logging through one redacting chain (stdout by default)."""
     fmt = (log_format or os.environ.get("LOG_FORMAT") or "json").lower()
     if fmt not in LOG_FORMATS:
         msg = f"LOG_FORMAT must be one of {LOG_FORMATS}, got {fmt!r}"
