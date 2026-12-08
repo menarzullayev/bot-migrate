@@ -10,4 +10,9 @@ permissions:
 
 jobs:
   ci:
-    uses: menarzullayev/.github/.github/workflows/ci-python.yml@v1
+    uses: menarzullayev/.github/.github/workflows/ci-python.yml@v1.2
+    with:
+      import-linter: true
+      deptry: true
+      complexity-report: true
+      license-allowlist: true
