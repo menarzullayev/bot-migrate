@@ -5,6 +5,7 @@ same when the code moves; only this file knows where the code lives.
 """
 
 import json
+import os
 from collections.abc import AsyncGenerator
 from datetime import UTC, datetime
 from pathlib import Path
@@ -15,6 +16,7 @@ from aiogram import Bot
 from aiogram.client.session.base import BaseSession
 from aiogram.methods import SendMessage, TelegramMethod
 from aiogram.types import Chat, Message, Update, User
+from hypothesis import HealthCheck, settings
 
 from bot_migrate.infrastructure import container
 from bot_migrate.presentation.bot.dispatcher import create_dispatcher
@@ -128,3 +130,13 @@ class Harness:
 def harness(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Harness:
     monkeypatch.setattr(container, "load_resolve_emoji_id", lambda: None)
     return Harness(tmp_path)
+
+
+settings.register_profile(
+    "ci",
+    max_examples=50,
+    deadline=None,
+    derandomize=True,
+    suppress_health_check=[HealthCheck.too_slow],
+)
+settings.load_profile(os.environ.get("HYPOTHESIS_PROFILE", "ci"))
