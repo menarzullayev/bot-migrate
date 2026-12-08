@@ -1,5 +1,5 @@
-"""Tests of the logging template (decisions 0008.75-0008.79), kept for the modules this project copied:
-`logging.py` (logging_setup) and `context_aiogram.py`."""
+"""Tests of the logging template (decisions 0008.75-0008.79) for the copied `logging.py`
+and `context_aiogram.py`."""
 
 import io
 import json
@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 import structlog
+
 from bot_migrate.infrastructure.observability.context_aiogram import (
     HandlerLogContext,
     UpdateLogContext,
