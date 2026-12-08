@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import os
 from pathlib import Path
 
 from aiogram import Bot
@@ -11,6 +12,7 @@ from bot_migrate.infrastructure.container import build_container
 from bot_migrate.infrastructure.observability.errors import init_error_reporting
 from bot_migrate.infrastructure.observability.heartbeat import LastSuccess, heartbeat
 from bot_migrate.infrastructure.observability.logging import configure_logging
+from bot_migrate.infrastructure.observability.probes import start_server, state_file_ok
 from bot_migrate.presentation.bot.dispatcher import create_dispatcher
 from bot_migrate.presentation.bot.middlewares.last_success import TrackLastSuccess
 
@@ -33,6 +35,12 @@ async def main() -> None:
 
     async with heartbeat(settings.hc_ping_key.get_secret_value(), last_success):
         me = await bot.get_me()
+        probes = await start_server(
+            last_success,
+            lambda: state_file_ok(data_dir / "state.json"),
+            port=None,
+            env_port=os.environ.get("MIGRATE_HEALTH_PORT"),
+        )
         log.info(
             "starting @%s id=%s can_connect_to_business=%s",
             me.username,
@@ -40,14 +48,17 @@ async def main() -> None:
             getattr(me, "can_connect_to_business", None),
         )
         # Faqat kerakli update turlari
-        await dp.start_polling(
-            bot,
-            allowed_updates=[
-                "message",
-                "business_connection",
-                "business_message",
-            ],
-        )
+        try:
+            await dp.start_polling(
+                bot,
+                allowed_updates=[
+                    "message",
+                    "business_connection",
+                    "business_message",
+                ],
+            )
+        finally:
+            await probes.cleanup()
 
 
 def run() -> None:
