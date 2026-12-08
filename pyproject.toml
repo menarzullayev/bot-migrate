@@ -122,3 +122,6 @@ known_first_party = ["bot_migrate"]
 module = ["tests.*"]
 disallow_untyped_defs = false
 disallow_untyped_calls = false
+
+[tool.tg-standard]
+logging = "bot_migrate.infrastructure.observability.logging:configure_logging"
