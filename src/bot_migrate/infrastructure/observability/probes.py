@@ -21,6 +21,11 @@ def port_from_env(raw: str | None) -> int:
     return int(value) if value else DEFAULT_PORT
 
 
+def is_ready(last: LastSuccess, state_ok: Callable[[], bool]) -> bool:
+    """The one readiness check: /ready and the heartbeat both use it (0008.11c)."""
+    return bool(state_ok()) and last.healthy()
+
+
 def build_app(last: LastSuccess, state_ok: Callable[[], bool]) -> web.Application:
     async def health(_: web.Request) -> web.Response:
         return web.json_response({"status": "ok"})
@@ -28,7 +33,7 @@ def build_app(last: LastSuccess, state_ok: Callable[[], bool]) -> web.Applicatio
     async def ready(_: web.Request) -> web.Response:
         store = bool(state_ok())
         telegram = last.healthy()
-        ok = store and telegram
+        ok = is_ready(last, state_ok)
         body = {
             "status": "ready" if ok else "not_ready",
             "state": store,

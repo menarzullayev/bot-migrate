@@ -29,6 +29,8 @@
 
 ## Safety
 
-- Never commit `.env` or plain secrets. sops is not wired yet: `.sops.yaml.example` waits for the
-  shared age public key.
+- Never commit `.env` or plain secrets. sops is wired: `.sops.yaml` holds the shared age public
+  key, and encrypted files carry the `.enc.` infix under `secrets/`. Encrypt and decrypt:
+  `sops encrypt --filename-override secrets/prod.enc.env --output secrets/prod.enc.env .env`
+  and on the server `sops decrypt --output .env secrets/prod.enc.env && chmod 600 .env`.
 - Never log or report tokens, passwords or private messages.
