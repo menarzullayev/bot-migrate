@@ -15,6 +15,7 @@ coverage.xml
 # Only sops-encrypted files are committed from secrets/.
 secrets/*
 !secrets/*.enc.*
+!secrets/*.example.env
 *.agekey
 
 state.json
