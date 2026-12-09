@@ -3,9 +3,11 @@ from typing import Any
 from aiogram import Bot
 from aiogram.enums import ParseMode
 
+from bot_migrate.infrastructure.resilience.retry import external_retry
 from bot_migrate.modules.auto_reply.domain.branding import ResolveEmojiId, brand_html
 
 
+@external_retry()
 async def send_branded(
     bot: Bot,
     chat_id: int,
