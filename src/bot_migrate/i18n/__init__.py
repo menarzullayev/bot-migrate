@@ -3,8 +3,7 @@
 from collections.abc import Mapping
 from pathlib import Path
 
-from fluent.runtime import FluentLocalization, FluentResourceLoader
-from fluent.runtime import resolver
+from fluent.runtime import FluentLocalization, FluentResourceLoader, resolver
 
 from bot_migrate.domain.locale import Locale
 
