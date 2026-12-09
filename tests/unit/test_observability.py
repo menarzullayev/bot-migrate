@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 from collections.abc import Iterator
@@ -8,15 +9,12 @@ from unittest.mock import AsyncMock
 import aiohttp
 import pytest
 import sentry_sdk
-from aiogram import Bot
-from aiogram.methods import GetMe
 
 from bot_migrate.config import Settings
 from bot_migrate.infrastructure.observability import heartbeat as hb
+from bot_migrate.infrastructure.observability import probes
 from bot_migrate.infrastructure.observability.errors import init_error_reporting, scrub
 from bot_migrate.infrastructure.observability.logging import configure_logging
-from bot_migrate.presentation.bot.middlewares.last_success import TrackLastSuccess
-from conftest import FakeSession
 
 TOKEN = "1234567890:" + "A" * 35
 
@@ -76,20 +74,6 @@ def test_health_needs_a_recent_success(monkeypatch: pytest.MonkeyPatch) -> None:
     assert not last.healthy()
 
 
-async def test_only_successful_api_calls_count() -> None:
-    session = FakeSession()
-    bot = Bot("42:TEST", session=session)
-    last = hb.LastSuccess()
-    middleware = TrackLastSuccess(last)
-
-    with pytest.raises(RuntimeError):
-        await middleware(AsyncMock(side_effect=RuntimeError), bot, GetMe())
-    assert not last.healthy()
-
-    await middleware(AsyncMock(), bot, GetMe())
-    assert last.healthy()
-
-
 async def test_ping_url_and_failure_without_the_key_in_the_log(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
@@ -104,39 +88,111 @@ async def test_ping_url_and_failure_without_the_key_in_the_log(
 
 
 @pytest.mark.parametrize(("healthy", "signal"), [(True, ""), (False, "/fail")])
-async def test_beat_reports_health(
+async def test_tick_pings_plain_when_ready_and_fail_when_not(
     monkeypatch: pytest.MonkeyPatch, healthy: bool, signal: str
 ) -> None:
-    class StopLoopError(Exception):
-        pass
-
-    sleep = AsyncMock(side_effect=[None, StopLoopError])
-    monkeypatch.setattr("asyncio.sleep", sleep)
     sent = AsyncMock()
     monkeypatch.setattr(hb, "ping", sent)
+    session: Any = object()
+
+    assert await hb.tick(session, "KEY", is_ready=lambda: healthy) is healthy
+    sent.assert_awaited_once_with(session, "KEY", signal)
+
+
+async def test_quiet_night_with_a_working_get_me_stays_ready(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Ten quiet minutes with no user traffic: getMe still refreshes the timestamp, so no /fail.
+    now = [1000.0]
+    monkeypatch.setattr("time.monotonic", lambda: now[0])
     last = hb.LastSuccess()
-    if healthy:
+    sent = AsyncMock()
+    monkeypatch.setattr(hb, "ping", sent)
+
+    async def get_me() -> None:
         last.mark()
 
-    with pytest.raises(StopLoopError):
-        await hb.beat_forever(None, "KEY", last)  # type: ignore[arg-type]
+    session: Any = object()
+    for _ in range(10):
+        now[0] += 60
+        await hb.tick(session, "KEY", is_ready=last.healthy, pulse=get_me)
 
-    sent.assert_awaited_once_with(None, "KEY", signal)
-    sleep.assert_awaited_with(60.0)
+    assert [call.args[2] for call in sent.await_args_list] == [""] * 10
 
 
-async def test_heartbeat_sends_start_only_with_a_key(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_get_me_failing_for_five_minutes_sends_fail(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    now = [1000.0]
+    monkeypatch.setattr("time.monotonic", lambda: now[0])
+    last = hb.LastSuccess()
+    last.mark()
     sent = AsyncMock()
     monkeypatch.setattr(hb, "ping", sent)
 
-    async with hb.heartbeat("", hb.LastSuccess()):
-        pass
-    sent.assert_not_awaited()
+    async def get_me() -> None:
+        raise aiohttp.ClientError("telegram unreachable")
 
-    async with hb.heartbeat("KEY", hb.LastSuccess()):
-        pass
-    assert sent.await_args is not None
-    assert sent.await_args.args[1:] == ("KEY", "/start")
+    session: Any = object()
+    for _ in range(5):
+        now[0] += 60
+        await hb.tick(session, "KEY", is_ready=last.healthy, pulse=get_me)
+
+    signals = [call.args[2] for call in sent.await_args_list]
+    assert signals[:4] == [""] * 4  # still inside the five-minute window
+    assert signals[-1] == "/fail"
+
+
+async def test_a_broken_state_file_sends_fail(monkeypatch: pytest.MonkeyPatch) -> None:
+    last = hb.LastSuccess()
+    last.mark()
+    sent = AsyncMock()
+    monkeypatch.setattr(hb, "ping", sent)
+    session: Any = object()
+
+    await hb.tick(session, "KEY", is_ready=lambda: probes.is_ready(last, lambda: False))
+
+    sent.assert_awaited_once_with(session, "KEY", "/fail")
+
+
+async def test_without_a_key_the_loop_pulses_and_sends_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def forbidden(*args: object, **kwargs: object) -> None:
+        raise AssertionError("no HTTP session without a ping key")
+
+    monkeypatch.setattr(aiohttp, "ClientSession", forbidden)
+    pulses: list[int] = []
+
+    async def get_me() -> None:
+        pulses.append(1)
+
+    task = hb.start_heartbeat("", is_ready=lambda: True, pulse=get_me)
+    await asyncio.sleep(0.05)
+    await hb.stop_heartbeat(task)
+
+    assert pulses  # the first getMe ran at once, without a key
+
+
+async def test_with_a_key_start_then_the_first_pulse_and_ping_at_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    http = FakeHttp()
+    monkeypatch.setattr(aiohttp, "ClientSession", lambda **kwargs: http)
+    pulses: list[int] = []
+
+    async def get_me() -> None:
+        pulses.append(1)
+
+    task = hb.start_heartbeat("KEY", is_ready=lambda: True, pulse=get_me)
+    await asyncio.sleep(0.05)
+    await hb.stop_heartbeat(task)
+
+    assert pulses
+    assert http.urls[:2] == [
+        "https://hc-ping.com/KEY/bot-migrate-bot/start?create=1",
+        "https://hc-ping.com/KEY/bot-migrate-bot?create=1",
+    ]
 
 
 @pytest.fixture

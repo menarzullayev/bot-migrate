@@ -10,9 +10,13 @@ from aiogram import Bot
 from bot_migrate.config import Settings
 from bot_migrate.infrastructure.container import build_container
 from bot_migrate.infrastructure.observability.errors import init_error_reporting
-from bot_migrate.infrastructure.observability.heartbeat import LastSuccess, heartbeat
+from bot_migrate.infrastructure.observability.heartbeat import (
+    LastSuccess,
+    start_heartbeat,
+    stop_heartbeat,
+)
 from bot_migrate.infrastructure.observability.logging import configure_logging
-from bot_migrate.infrastructure.observability.probes import start_server, state_file_ok
+from bot_migrate.infrastructure.observability.probes import is_ready, start_server, state_file_ok
 from bot_migrate.presentation.bot.dispatcher import create_dispatcher
 from bot_migrate.presentation.bot.middlewares.last_success import TrackLastSuccess
 
@@ -33,11 +37,25 @@ async def main() -> None:
     bot.session.middleware(TrackLastSuccess(last_success))
     dp = create_dispatcher(build_container(data_dir))
 
-    async with heartbeat(settings.hc_ping_key.get_secret_value(), last_success):
+    def state_ok() -> bool:
+        return state_file_ok(data_dir / "state.json")
+
+    async def pulse() -> None:
+        # getMe is the minute's Telegram call: a quiet bot still refreshes the timestamp.
+        await bot.get_me()
+        last_success.mark()
+
+    heartbeat_task = start_heartbeat(
+        settings.hc_ping_key.get_secret_value(),
+        is_ready=lambda: is_ready(last_success, state_ok),
+        pulse=pulse,
+    )
+    try:
         me = await bot.get_me()
+        last_success.mark()
         probes = await start_server(
             last_success,
-            lambda: state_file_ok(data_dir / "state.json"),
+            state_ok,
             port=None,
             env_port=os.environ.get("MIGRATE_HEALTH_PORT"),
         )
@@ -59,6 +77,8 @@ async def main() -> None:
             )
         finally:
             await probes.cleanup()
+    finally:
+        await stop_heartbeat(heartbeat_task)
 
 
 def run() -> None:
