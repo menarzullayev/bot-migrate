@@ -3,10 +3,12 @@
 from collections.abc import Mapping
 from pathlib import Path
 
-from fluent.runtime import FluentLocalization, FluentResourceLoader
+from fluent.runtime import FluentLocalization, FluentResourceLoader, resolver
 
 from bot_migrate.domain.locale import Locale
 
+# fluent.runtime 0.4.0 caps an argument at 2500 characters; longer ones render as {???}.
+resolver.MAX_PART_LENGTH = 1_000_000
 LOCALES = Path(__file__).parent / "locales"
 FILES = ["common.ftl", "bot.ftl"]
 

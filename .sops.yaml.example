@@ -1,8 +1,0 @@
-# BLOCKED: the shared age public key has not been provided yet (decision 0008.12).
-# Then: rename to .sops.yaml, put the key below and commit secrets/prod.enc.env:
-#   sops encrypt --filename-override secrets/prod.enc.env --output secrets/prod.enc.env .env
-# and read it back on the server:
-#   sops decrypt --output .env secrets/prod.enc.env && chmod 600 .env
-creation_rules:
-  - path_regex: secrets/.*\.enc\.[^/]+$
-    age: age1_shared_public_key
